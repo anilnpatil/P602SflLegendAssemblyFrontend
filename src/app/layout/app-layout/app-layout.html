@@ -30,6 +30,7 @@
     [class.workspace--assembly]="activePage().label === 'Assembly'"
     [class.workspace--production]="activePage().label === 'Production'"
     [class.workspace--reports]="activePage().label === 'Reports'"
+    [class.workspace--quality]="activePage().label === 'Quality'"
   >
     <div class="workspace__content">
       @switch (activePage().label) {
@@ -41,13 +42,13 @@
           />
         }
         @case ('Assembly') {
-          <app-assembly-page />
+          <app-assembly-page (qualitySelected)="openQuality($event)" />
         }
         @case ('Production') {
           <app-production-summary-page />
         }
         @case ('Quality') {
-          <app-quality-page />
+          <app-quality-page [selection]="qualitySelection()" />
         }
         @case ('Reports') {
           <app-reports-page />
@@ -59,7 +60,11 @@
           />
         }
       }
-      @if (activePage().label !== 'Assembly' && activePage().label !== 'Reports') {
+      @if (
+        activePage().label !== 'Assembly' &&
+        activePage().label !== 'Reports' &&
+        activePage().label !== 'Quality'
+      ) {
         <app-footer />
       }
     </div>

@@ -6,6 +6,7 @@ import { AssemblyPage } from '../../pages/assembly/assembly-page';
 import { DashboardPage } from '../../pages/dashboard/dashboard-page';
 import { ProductionSummaryPage } from '../../pages/production-summary-page/production-summary-page';
 import { QualityPage } from '../../pages/quality/quality-page';
+import type { QualityNavigationSelection } from '../../core/live-data/quality-graph';
 import { ReportsPage } from '../../pages/reports/reports-page';
 import { SettingsPage } from '../../pages/settings/settings-page';
 import { Footer } from '../footer/footer';
@@ -69,6 +70,7 @@ export class AppLayout {
   ];
 
   protected readonly activePage = signal(this.getInitialPage());
+  protected readonly qualitySelection = signal<QualityNavigationSelection | null>(null);
   protected readonly isSidebarCollapsed = signal(true);
   protected readonly isMobileNavOpen = signal(false);
 
@@ -82,8 +84,21 @@ export class AppLayout {
   }
 
   protected selectPage(item: NavigationItem): void {
+    if (item.label === 'Quality') {
+      this.qualitySelection.set(null);
+    }
     this.activePage.set(item);
     this.document.defaultView?.localStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, item.label);
+    this.isMobileNavOpen.set(false);
+  }
+
+  protected openQuality(selection: QualityNavigationSelection): void {
+    this.qualitySelection.set(selection);
+    const qualityPage = this.navigation.find((item) => item.label === 'Quality');
+    if (qualityPage) {
+      this.activePage.set(qualityPage);
+      this.document.defaultView?.localStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, qualityPage.label);
+    }
     this.isMobileNavOpen.set(false);
   }
 

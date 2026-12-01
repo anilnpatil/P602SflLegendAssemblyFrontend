@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import type { MachineStatus } from './machine-status';
+import type { LoadDisplacementGraph, QualityMachineCode } from './quality-graph';
 
 export type OverallReportSide = 'LH' | 'RH' | 'BOTH';
 
@@ -53,6 +54,15 @@ export class LiveDataService {
   ): Observable<OverallReportRow[]> {
     return this.http.get<OverallReportRow[]>('/api/overall-reports', {
       params: { side, startDate, endDate, barcode, shift },
+    });
+  }
+
+  getLoadDisplacementGraph(
+    machineCode: QualityMachineCode,
+    barcode: string,
+  ): Observable<LoadDisplacementGraph> {
+    return this.http.get<LoadDisplacementGraph>('/api/quality/load-displacement', {
+      params: { machineCode, barcode },
     });
   }
 }

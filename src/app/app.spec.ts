@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { App } from './app';
@@ -171,6 +172,24 @@ describe('App', () => {
           useValue: {
             getMachineStatuses: () => of(machineStatuses),
             getOverallReport: () => of([]),
+            getLoadDisplacementGraph: () =>
+              of({
+                machineCode: '30B',
+                barcode: 'BARCODE-30B',
+                cycleStartTime: null,
+                minLoad: 4,
+                maxLoad: 20,
+                minDisplacement: 0.05,
+                maxDisplacement: 0.6,
+                points: [
+                  { number: 0, load: 5, displacement: 0.1 },
+                  { number: 1, load: 8, displacement: 0.2 },
+                  { number: 2, load: 12, displacement: 0.3 },
+                  { number: 3, load: 15, displacement: 0.4 },
+                  { number: 4, load: 18, displacement: 0.5 },
+                  { number: 5, load: 24, displacement: 0.55 },
+                ],
+              }),
           },
         },
         {
@@ -282,11 +301,87 @@ describe('App', () => {
         ).toContain('Production summary');
         expect(fixture.nativeElement.querySelectorAll('.filter-field').length).toBeGreaterThan(0);
       } else if (page === 'Quality') {
-        expect(fixture.nativeElement.querySelector('.section-page h1')?.textContent).toContain(page);
+        expect(fixture.nativeElement.querySelector('.quality-page h1')).toBeNull();
+        expect(
+          fixture.nativeElement.querySelector('.quality-search__machine span')?.textContent,
+        ).toContain('Machine');
+        expect(
+          fixture.nativeElement.querySelector('.quality-search__barcode span')?.textContent,
+        ).toContain('Barcode');
+        expect(fixture.nativeElement.querySelectorAll('.quality-search select option').length).toBe(2);
       } else {
         expect(fixture.nativeElement.querySelector('.overall-report')).toBeTruthy();
       }
       expect(fixture.nativeElement.querySelector('.machine-card')).toBeNull();
+    }
+  });
+
+  it('opens the Quality graph when a 30B QR barcode is selected', async () => {
+    const machine = machineStatuses.find((status) => status.machineCode === '30B');
+    const previousBarcode = machine?.barcode ?? null;
+    if (!machine) {
+      throw new Error('Machine 30B test data is missing.');
+    }
+
+    machine.barcode = 'BARCODE-30B';
+    let fixture: ComponentFixture<App> | null = null;
+    try {
+      fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const assemblyLink = fixture.nativeElement.querySelector(
+        '.nav-link[aria-label="Assembly"]',
+      ) as HTMLButtonElement;
+      assemblyLink.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      fixture.detectChanges();
+
+      const barcodeLink = fixture.nativeElement.querySelector(
+        '.machine-card__title--interactive + .machine-card__barcode-label + .barcode-chip--link',
+      ) as HTMLButtonElement;
+      barcodeLink.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const searchControls = fixture.nativeElement.querySelector('.quality-search__controls');
+      expect(searchControls?.querySelectorAll('button')[0]?.textContent).toContain('Generate graph');
+      expect(searchControls?.querySelectorAll('button')[1]?.textContent).toContain('Download CSV');
+      expect(fixture.nativeElement.querySelector('.quality-chart-card__identity')?.textContent).toContain(
+        '30B · PART GRAPH',
+      );
+      expect(fixture.nativeElement.querySelector('.quality-chart-card__identity h2')?.textContent).toContain(
+        'BARCODE-30B',
+      );
+      expect(
+        (fixture.nativeElement.querySelector('.quality-search input') as HTMLInputElement).value,
+      ).toBe('BARCODE-30B');
+      expect(fixture.nativeElement.querySelectorAll('.quality-chart__point').length).toBe(6);
+      expect(fixture.nativeElement.querySelectorAll('.quality-chart__point--out-of-spec').length).toBe(
+        1,
+      );
+      expect(fixture.nativeElement.querySelector('.quality-chart__specification')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.quality-chart__axis-label')?.textContent).toContain(
+        'Load (kg)',
+      );
+      expect(fixture.nativeElement.querySelector('.quality-point-card')?.textContent).toContain(
+        'Displacement (mm)',
+      );
+
+      (fixture.nativeElement.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.quality-chart__toolbar output')?.textContent).toBe(
+        '125%',
+      );
+      (fixture.nativeElement.querySelector('.quality-chart__fit') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.quality-chart__toolbar output')?.textContent).toBe(
+        '100%',
+      );
+    } finally {
+      fixture?.destroy();
+      machine.barcode = previousBarcode;
     }
   });
 

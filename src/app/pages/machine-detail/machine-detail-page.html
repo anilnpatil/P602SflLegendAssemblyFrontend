@@ -6,7 +6,13 @@
       <strong class="machine-live-value">{{ machine().shift ?? '—' }}</strong>
     </div>
     <span class="machine-live-label">QR Code NO</span>
-    <strong class="machine-live-value">{{ machine().barcode || '—' }}</strong>
+    @if ((machine().machineCode === '30B' || machine().machineCode === '40B') && machine().barcode) {
+      <button class="machine-live-value machine-live-barcode-link" type="button" (click)="openQualityGraph()">
+        {{ machine().barcode }}
+      </button>
+    } @else {
+      <strong class="machine-live-value">{{ machine().barcode || '—' }}</strong>
+    }
     <strong
       class="machine-live-status"
       [class.machine-live-status--ok]="machine().finalStatus === 1"

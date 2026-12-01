@@ -1,15 +1,161 @@
-<section class="section-page" aria-labelledby="quality-title">
-  <span class="section-page__eyebrow">P602 · WORKSPACE</span>
-  <h1 id="quality-title">Quality</h1>
-  <p class="section-page__description">
-    Quality has its own workspace. Inspection, quality checks, and quality performance features can
-    be maintained here independently from Assembly.
-  </p>
-  <div class="section-page__panel">
-    <span class="section-page__icon" aria-hidden="true">Q</span>
-    <div>
-      <h2>Quality workspace</h2>
-      <p>This page is ready for quality-specific tools and data.</p>
+<section class="quality-page" aria-label="Quality workspace">
+  <form class="quality-search" aria-label="Generate quality graph" (submit)="submitGraph($event)">
+    <div class="quality-search__controls">
+      <label class="quality-search__machine">
+        <span>Machine</span>
+        <select [value]="machineCode()" (change)="updateMachine($event)">
+          <option value="30B">30B · Load press</option>
+          <option value="40B">40B · Load press</option>
+        </select>
+      </label>
+      <label class="quality-search__barcode">
+        <span>Barcode</span>
+        <input
+          type="text"
+          maxlength="25"
+          autocomplete="off"
+          placeholder="Scan or enter part barcode"
+          [value]="barcode()"
+          (input)="updateBarcode($event)"
+        />
+      </label>
+      <button class="quality-search__submit" type="submit" [disabled]="loading()">
+        {{ loading() ? 'Searching…' : 'Generate graph' }}
+      </button>
+      @if (graph()) {
+        <button class="quality-download" type="button" (click)="downloadCsv()">
+          Download CSV
+        </button>
+      }
     </div>
-  </div>
+  </form>
+
+  @if (error(); as message) {
+    <p class="quality-message quality-message--error" role="alert">{{ message }}</p>
+  }
+
+  @if (graph(); as result) {
+    <section class="quality-chart-card" aria-label="Load versus displacement graph">
+      <div class="quality-chart-card__heading">
+        <div class="quality-chart-card__identity">
+          <span class="quality-chart-card__label">{{ result.machineCode }} · PART GRAPH</span>
+          <h2>{{ result.barcode }}</h2>
+        </div>
+        <div class="quality-chart-card__meta">
+          <span>Captured</span>
+          <strong>{{ result.cycleStartTime ? (result.cycleStartTime | date: 'medium') : '—' }}</strong>
+        </div>
+      </div>
+      <div class="quality-specs" aria-label="Acceptable measurement range">
+        <span class="quality-specs__title">ACCEPTABLE RANGE</span>
+        <span>Load <strong>{{ result.minLoad ?? '—' }}–{{ result.maxLoad ?? '—' }} kg</strong></span>
+        <span>Displacement <strong>{{ result.minDisplacement ?? '—' }}–{{ result.maxDisplacement ?? '—' }} mm</strong></span>
+      </div>
+
+      @if (chartModel().points.length) {
+        <div class="quality-chart">
+          <div class="quality-chart__toolbar" aria-label="Graph zoom controls">
+            <span>Zoom</span>
+            <button type="button" aria-label="Zoom out" [disabled]="chartZoom() <= 1" (click)="zoomOut()">
+              −
+            </button>
+            <output>{{ zoomPercent() }}%</output>
+            <button type="button" aria-label="Zoom in" [disabled]="chartZoom() >= 2.5" (click)="zoomIn()">
+              +
+            </button>
+            <button class="quality-chart__fit" type="button" (click)="fitChart()">Fit</button>
+          </div>
+          <div class="quality-chart__viewport">
+          <svg
+            viewBox="0 0 800 320"
+            [style.width.%]="zoomPercent()"
+            role="img"
+            [attr.aria-label]="'Load in kilograms versus displacement in millimeters for barcode ' + result.barcode"
+          >
+            @for (tick of chartModel().yTicks; track tick.position) {
+              <line class="quality-chart__grid" x1="82" [attr.y1]="tick.position" x2="762" [attr.y2]="tick.position" />
+              <text class="quality-chart__tick" x="68" [attr.y]="tick.position + 4" text-anchor="end">
+                {{ tick.label }}
+              </text>
+            }
+            @for (tick of chartModel().xTicks; track tick.position) {
+              <line class="quality-chart__grid" [attr.x1]="tick.position" y1="32" [attr.x2]="tick.position" y2="245" />
+              <text class="quality-chart__tick" [attr.x]="tick.position" y="267" text-anchor="middle">
+                {{ tick.label }}
+              </text>
+            }
+            @if (chartModel().specificationWindow; as specificationWindow) {
+              <rect
+                class="quality-chart__specification"
+                [attr.x]="specificationWindow.x"
+                [attr.y]="specificationWindow.y"
+                [attr.width]="specificationWindow.width"
+                [attr.height]="specificationWindow.height"
+              />
+            }
+            <line class="quality-chart__axis" x1="82" y1="32" x2="82" y2="245" />
+            <line class="quality-chart__axis" x1="82" y1="245" x2="762" y2="245" />
+            @if (chartModel().points.length > 1) {
+              <polyline class="quality-chart__line" [attr.points]="chartModel().line" />
+            }
+            @for (point of chartModel().points; track point.number) {
+              <circle
+                class="quality-chart__point"
+                [class.quality-chart__point--out-of-spec]="point.withinSpecification === false"
+                [attr.cx]="point.x"
+                [attr.cy]="point.y"
+                r="6"
+              >
+                <title>
+                  {{ point.label }}: {{ point.load }} kg load, {{ point.displacement }} mm displacement,
+                  {{ point.withinSpecification === null ? 'specification unavailable' : point.withinSpecification ? 'within range' : 'out of range' }}
+                </title>
+              </circle>
+            }
+            <text class="quality-chart__axis-label" transform="translate(20 138) rotate(-90)" text-anchor="middle">
+              Load (kg)
+            </text>
+            <text class="quality-chart__axis-label" x="422" y="310" text-anchor="middle">
+              Displacement (mm)
+            </text>
+          </svg>
+          </div>
+          <div class="quality-chart__legend">
+            <span><i class="quality-chart__legend-point"></i>Measurements</span>
+            @if (chartModel().specificationWindow) {
+              <span><i class="quality-chart__legend-range"></i>Acceptable range</span>
+            }
+          </div>
+        </div>
+
+      } @else {
+        <p class="quality-message">No complete load/displacement points are available for this barcode.</p>
+      }
+
+      <div class="quality-points" aria-label="Measured point values">
+        @for (point of result.points; track point.number) {
+          <div
+            class="quality-point-card"
+            [class.quality-point-card--out-of-spec]="withinSpecification(point) === false"
+          >
+            <span>{{ pointLabel(point.number) }}</span>
+            <strong>{{ point.load ?? '—' }}</strong>
+            <small>Load (kg)</small>
+            <strong>{{ point.displacement ?? '—' }}</strong>
+            <small>Displacement (mm)</small>
+            @if (withinSpecification(point) !== null) {
+              <em [class.quality-point-card__status--out]="withinSpecification(point) === false">
+                {{ withinSpecification(point) ? 'Within range' : 'Out of range' }}
+              </em>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  } @else if (!loading()) {
+    <div class="quality-empty">
+      <h2>Generate a part graph</h2>
+      <p>Select Machine 30B or 40B and enter a barcode to view its load/displacement points.</p>
+    </div>
+  }
 </section>

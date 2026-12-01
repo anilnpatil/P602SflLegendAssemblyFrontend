@@ -5,6 +5,7 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  output,
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -13,6 +14,7 @@ import { EMPTY, filter, switchMap, timer } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { LiveDataService } from '../../core/live-data/live-data.service';
 import type { MachineStatus } from '../../core/live-data/machine-status';
+import type { QualityNavigationSelection } from '../../core/live-data/quality-graph';
 import { MachineStatusCard } from '../../shared/machine-status-card/machine-status-card';
 import { MachineDetailPage } from '../machine-detail/machine-detail-page';
 
@@ -24,6 +26,7 @@ import { MachineDetailPage } from '../machine-detail/machine-detail-page';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssemblyPage implements OnInit {
+  readonly qualitySelected = output<QualityNavigationSelection>();
   protected readonly machines = signal<readonly MachineStatus[]>([]);
   protected readonly selectedMachineCode = signal<string | null>(null);
   protected readonly lastUpdated = signal<Date | null>(null);
@@ -103,6 +106,10 @@ export class AssemblyPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
+  }
+
+  protected openQuality(selection: QualityNavigationSelection): void {
+    this.qualitySelected.emit(selection);
   }
 
   private emptyMachine(machineCode: string, entityName: string): MachineStatus {

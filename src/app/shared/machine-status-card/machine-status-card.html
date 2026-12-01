@@ -9,13 +9,24 @@
       {{ machine().entityName }}
     </button>
     <span class="machine-card__barcode-label">QR Code NO</span>
-    <span
-      class="barcode-chip"
-      [class.barcode-chip--waiting]="!machine().barcode"
-      [attr.aria-label]="machine().barcode ? 'QR code ' + machine().barcode : 'Waiting for QR code'"
-    >
-      {{ machine().barcode || 'Waiting for barcode' }}
-    </span>
+    @if ((machine().machineCode === '30B' || machine().machineCode === '40B') && machine().barcode) {
+      <button
+        class="barcode-chip barcode-chip--link"
+        type="button"
+        [attr.aria-label]="'Open quality graph for QR code ' + machine().barcode"
+        (click)="openQualityGraph()"
+      >
+        {{ machine().barcode }}
+      </button>
+    } @else {
+      <span
+        class="barcode-chip"
+        [class.barcode-chip--waiting]="!machine().barcode"
+        [attr.aria-label]="machine().barcode ? 'QR code ' + machine().barcode : 'Waiting for QR code'"
+      >
+        {{ machine().barcode || 'Waiting for barcode' }}
+      </span>
+    }
   </div>
 
   <div

@@ -13,6 +13,7 @@ import {
 import { getMachineOperations } from '../../core/live-data/machine-operations';
 import { LiveDataService } from '../../core/live-data/live-data.service';
 import type { MachineStatus } from '../../core/live-data/machine-status';
+import type { QualityNavigationSelection } from '../../core/live-data/quality-graph';
 
 @Component({
   selector: 'app-machine-detail-page',
@@ -25,6 +26,7 @@ export class MachineDetailPage implements OnInit, OnDestroy {
   readonly lastUpdated = input<Date | null>(null);
   readonly back = output<void>();
   readonly refresh = output<void>();
+  readonly qualitySelected = output<QualityNavigationSelection>();
 
   protected readonly reportResults = signal<readonly MachineStatus[]>([]);
   protected readonly reportError = signal<string | null>(null);
@@ -100,6 +102,16 @@ export class MachineDetailPage implements OnInit, OnDestroy {
         return 'NOT OK';
       default:
         return 'N/A';
+    }
+  }
+
+  protected openQualityGraph(): void {
+    const machine = this.machine();
+    if ((machine.machineCode === '30B' || machine.machineCode === '40B') && machine.barcode) {
+      this.qualitySelected.emit({
+        machineCode: machine.machineCode,
+        barcode: machine.barcode,
+      });
     }
   }
 
